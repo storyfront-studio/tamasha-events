@@ -18,19 +18,23 @@
   const say = m => { toast.textContent = m; toast.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => toast.classList.remove('show'), 1800); };
 
   // "Add to my event" <-> form chips
-  const count = $('.count');
-  const evBox = v => $(`#ev-pick input[value="${v}"]`) || $(`#ex-pick input[value="${v}"]`);
+  const count = $('.count'), KEY = 'tamasha-plan';
+  let picks = new Set(); try { picks = new Set(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch (e) {}
+  const store = () => { try { localStorage.setItem(KEY, JSON.stringify([...picks])); } catch (e) {} };
+  const setPick = (v, on) => { if (on) picks.add(v); else picks.delete(v); };
   const MAP = { 'Tents & décor': ['Tent', 'Décor & styling'], 'Catering': ['Outside catering'], 'Ruracio': ['Ruracio'], 'Wedding': ['Wedding'], 'Birthday': ['Birthday'], 'Corporate': ['Corporate'] };
   const sync = () => {
-    $$('.add').forEach(b => { const on = (MAP[b.dataset.ev] || [b.dataset.ev]).every(v => evBox(v)?.checked); b.setAttribute('aria-pressed', on); });
-    const n = $$('#plan-form .pick input:checked').length; count.textContent = n; count.hidden = !n;
+    $$('.add').forEach(b => { const on = (MAP[b.dataset.ev] || [b.dataset.ev]).every(v => picks.has(v)); b.setAttribute('aria-pressed', on); });
+    $$('#plan-form .pick input').forEach(i => { i.checked = picks.has(i.value); });
+    count.textContent = picks.size; count.hidden = !picks.size; store();
   };
   $$('.add').forEach(b => b.addEventListener('click', () => {
     const on = b.getAttribute('aria-pressed') !== 'true';
-    (MAP[b.dataset.ev] || [b.dataset.ev]).forEach(v => { const c = evBox(v); if (c) c.checked = on; });
+    (MAP[b.dataset.ev] || [b.dataset.ev]).forEach(v => setPick(v, on));
     sync(); say(on ? 'Added to your event plan' : 'Removed from your event plan');
   }));
-  $$('#plan-form .pick input').forEach(i => i.addEventListener('change', sync));
+  $$('#plan-form .pick input').forEach(i => i.addEventListener('change', () => { setPick(i.value, i.checked); sync(); }));
+  sync();
 
   // gallery filter + lightbox
   const items = $$('.g-item');
@@ -60,6 +64,7 @@
 
   // form -> WhatsApp
   const f = $('#plan-form'), d = $('#f-date');
+  if (!f) return;
   d.min = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
   f.addEventListener('submit', e => {
     e.preventDefault();
